@@ -66,13 +66,16 @@ python -m kalshi_weather dashboard                      # write site/index.html
 
 ## Running on GitHub Actions (laptop can be off)
 
-`paper.yml` runs every hour at :05 on GitHub's servers, free on a public repo. It settles
+`paper.yml` runs on GitHub's servers, free on a public repo. It is scheduled four times an
+hour while it is 5pm in some city, plus three settle-only runs a day. Each run settles
 finished trades and paper-trades the cities where it is currently 5pm local. It then
 updates the brain, commits the ledger to `ledger/paper.db` and rebuilds the dashboard on
 GitHub Pages.
 
-GitHub can start scheduled runs late when it is busy. A run that slips past the hour
-skips that city for that day.
+GitHub drops or delays most scheduled runs: from Nov 9 to Dec 12, 2026 only 16% of city-days
+got a run in their 5pm hour. A run that slips past the hour skips that city for that day.
+`scripts/install_trigger.sh` adds a Mac launchd job that starts the workflow at each city's
+5pm. It only fires while the Mac is awake; `--remove` uninstalls it.
 
 ## The brain
 

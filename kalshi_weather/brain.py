@@ -34,8 +34,8 @@ class BrainConfig:
     max_drawdown: float = 100.0     # stop when drawdown, in 10-contract units, passes $100
     bankroll: float = 2000.0        # paper bankroll per strategy, for Kelly sizing
     kelly_fraction: float = 0.25
-    base_contracts: int = 20
-    max_contracts: int = 200
+    base_contracts: int = 10        # the backtest size: about $10 at risk per trade
+    max_contracts: int = 10         # hard cap; Kelly had scaled this to 200 on a 2-loss sample
 
 
 @dataclass
