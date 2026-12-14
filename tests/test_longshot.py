@@ -70,6 +70,21 @@ def test_paper_buys_no_on_longshots_once(tmp_path):
     assert run_longshot_paper(k, led, [city], LongshotConfig(), now=now, log=lambda *a: None) == []
 
 
+def test_daily_contract_cap(tmp_path):
+    city = CITIES["nyc"]
+    w = World(city, date(2025, 1, 1), 10, true_sigma=2.0, bias=0.0, market_sigma=2.0, seed=1)
+    d = date(2025, 10, 30)
+    w.forecasts[d] = 70.0
+    k = FakeKalshi(w, open_date=d)
+    for b in k.markets(city.series, status="open"):
+        w.prices[b.ticker] = (0.02, 0.03)
+    led = Ledger(str(tmp_path / "p.db"))
+    now = datetime(2025, 10, 29, 19, tzinfo=timezone.utc)
+    placed = run_longshot_paper(k, led, [city], LongshotConfig(max_day_contracts=25), now=now,
+                                log=lambda *a: None)
+    assert sum(s.contracts for s in placed) == 25               # 10 + 10 + 5, then stops
+
+
 def test_variants_use_own_ledger_names(tmp_path):
     city = CITIES["nyc"]
     w = World(city, date(2025, 1, 1), 10, true_sigma=2.0, bias=0.0, market_sigma=2.0, seed=1)
@@ -90,6 +105,15 @@ def test_due_cities_by_local_hour():
     now = datetime(2026, 7, 1, 19, 7, tzinfo=timezone.utc)      # 3pm EDT, 2pm CDT, noon PDT
     assert [c.key for c in due_cities(cities, 15, now)] == ["nyc"]
     assert [c.key for c in due_cities(cities, 12, now)] == ["lax"]
+
+
+def test_due_cities_fallback_window():
+    cities = [CITIES["nyc"], CITIES["chi"], CITIES["lax"]]
+    now = datetime(2026, 7, 1, 23, 7, tzinfo=timezone.utc)      # 7pm EDT, 6pm CDT, 4pm PDT
+    assert [c.key for c in due_cities(cities, 17, now, end=19)] == ["nyc", "chi"]
+    assert [c.key for c in due_cities(cities, 17, now)] == []    # exact-hour mode unchanged
+    late = datetime(2026, 7, 2, 0, 7, tzinfo=timezone.utc)      # 8pm EDT: past the window
+    assert "nyc" not in [c.key for c in due_cities(cities, 17, late, end=19)]
 
 
 def test_quote_from_candles_never_uses_later_data():

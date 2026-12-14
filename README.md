@@ -72,6 +72,12 @@ finished trades and paper-trades the cities where it is currently 5pm local. It 
 updates the brain, commits the ledger to `ledger/paper.db` and rebuilds the dashboard on
 GitHub Pages.
 
+The strategy trades a city from 5pm until 7:59pm local, so a dropped 5pm slot is rescued by a later
+run (backtest through Dec 2026: 5pm +0.87c, 7pm +0.69c; 9pm was +0.47c and about breakeven recently, so it is excluded). Trades are de-duplicated per bracket, and total
+contracts per event date are capped at 200 across cities. `brain` and `report` also show `c@10`, c/contract
+with every trade scaled to at most 10 contracts, because older oversized trades (up to 200 lots) dominate
+the raw figure; `report` adds a by-month table to watch winter.
+
 GitHub drops or delays most scheduled runs: from Nov 9 to Dec 12, 2026 only 16% of city-days
 got a run in their 5pm hour. A run that slips past the hour skips that city for that day.
 `scripts/install_trigger.sh` adds a Mac launchd job that starts the workflow at each city's
