@@ -84,7 +84,10 @@ def variant_stats(rows: list[dict]) -> dict[str, dict]:
         pnl = sum(r["pnl"] for r in settled)
         baseline = sum((r["prob"] - r["price"]) * r["contracts"] - r["fee"] for r in settled)
         cost = sum(r["price"] * r["contracts"] + r["fee"] for r in settled)
+        cap_c = sum(min(r["contracts"], 10) for r in settled)
+        cap_pnl = sum(r["pnl"] * min(r["contracts"], 10) / r["contracts"] for r in settled)
         out[name] = {
+            "cents10": 100 * cap_pnl / cap_c if cap_c else None,
             "trades": len(rs), "open": len(rs) - len(settled), "settled": len(settled),
             "losses": sum(1 for r in settled if r["side"] != r["result"]),
             "pnl": pnl, "edge": pnl - baseline, "cost": cost,
@@ -235,18 +238,19 @@ One strategy: at 5pm local the day before, bet against brackets priced at 1–4�
     h.append(f'</ul>{_chart(rows, STRATEGIES, color)}</div>')
 
     h.append("""<h2>Variants</h2><div class="card"><table><thead><tr><th>Variant</th><th>Trades</th>
-<th>Open</th><th>Settled</th><th>Losses</th><th>P&amp;L</th><th>Edge vs market</th><th>¢ / contract</th>
+<th>Open</th><th>Settled</th><th>Losses</th><th>P&amp;L</th><th>Edge vs market</th><th>¢ / contract</th><th>¢ @ 10-lot</th>
 <th>Backtest ¢</th><th>Progress to 1,500</th></tr></thead><tbody>""")
     for n in names:
         s = stats.get(n, {"trades": 0, "open": 0, "settled": 0, "losses": 0, "pnl": 0.0,
-                          "edge": 0.0, "cents": None})
+                          "edge": 0.0, "cents": None, "cents10": None})
         bt = BACKTEST.get(n)
         pct = min(100, 100 * s["settled"] / TRADES_NEEDED)
         cents = "—" if s["cents"] is None else f'<span class="{_cls(s["cents"])}">{_signed(s["cents"])}</span>'
+        c10 = "—" if s["cents10"] is None else f'<span class="{_cls(s["cents10"])}">{_signed(s["cents10"])}</span>'
         h.append(f'<tr><td><span class="sw" style="background:{color[n]}"></span>{_esc(n)}</td>'
                  f'<td>{s["trades"]}</td><td>{s["open"]}</td><td>{s["settled"]}</td><td>{s["losses"]}</td>'
                  f'<td class="{_cls(s["pnl"])}">{_money(s["pnl"])}</td>'
-                 f'<td class="{_cls(s["edge"])}">{_money(s["edge"])}</td><td>{cents}</td>'
+                 f'<td class="{_cls(s["edge"])}">{_money(s["edge"])}</td><td>{cents}</td><td>{c10}</td>'
                  f'<td>{_signed(bt[0]) if bt else "—"}</td>'
                  f'<td><div class="bar" title="{s["settled"]} of {TRADES_NEEDED}">'
                  f'<span style="width:{pct:.1f}%"></span></div></td></tr>')

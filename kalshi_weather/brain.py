@@ -48,6 +48,7 @@ class Estimate:
     post_sd: float
     p_positive: float
     drawdown: float                 # max drawdown in 10-contract units ($)
+    mean_norm: float = 0.0          # net P&L per contract with every trade scaled to <= base size ($)
 
 
 def _norm_cdf(z: float) -> float:
@@ -86,8 +87,11 @@ def estimate(trades: list[dict], cfg: BrainConfig = BrainConfig()) -> Estimate:
         run += t["pnl"] * 10.0 / t["contracts"]
         peak = max(peak, run)
         dd = max(dd, peak - run)
+    cap = cfg.base_contracts                # one oversized trade should not dominate the headline
+    norm_c = sum(min(t["contracts"], cap) for t in settled)
+    norm_pnl = sum(t["pnl"] * min(t["contracts"], cap) / t["contracts"] for t in settled)
     return Estimate(len(settled), n_contracts, mean, se, post_mean, post_sd,
-                    _norm_cdf(post_mean / post_sd), dd)
+                    _norm_cdf(post_mean / post_sd), dd, norm_pnl / norm_c)
 
 
 def kelly_contracts(est: Estimate, price: float, cfg: BrainConfig = BrainConfig()) -> int:

@@ -26,6 +26,23 @@ def _table(rows: list[dict]):
         print("  ".join(str(r[c]).ljust(widths[c]) for c in cols))
 
 
+def _by_month(ledger, strat):
+    """Settled trades, losses and 10-contract-equivalent c/contract per month (watch winter)."""
+    from collections import defaultdict
+    m = defaultdict(lambda: [0, 0, 0.0, 0])
+    for r in ledger.db.execute("SELECT opened_at, contracts, pnl, side, result FROM trades "
+                               "WHERE strategy=? AND status='settled'", (strat,)):
+        a = m[r["opened_at"][:7]]
+        k = min(r["contracts"], 10)
+        a[0] += 1
+        a[1] += r["side"] != r["result"]
+        a[2] += r["pnl"] * k / r["contracts"]
+        a[3] += k
+    print(f"{'by month':>18}:  month    trades losses c@10")
+    for k, (n, lo, p, c) in sorted(m.items()):
+        print(f"{'':>18}  {k}  {n:>6} {lo:>6} {100 * p / c:+.2f}")
+
+
 def _backtest(kalshi, cities, days, hour, data_dir):
     import csv
     import os
@@ -70,7 +87,7 @@ def main(argv=None):
     pp.add_argument("--cities", default="all")
     pp.add_argument("--contracts", type=int, default=None, help="override the brain's sizing")
     pp.add_argument("--scheduled", action="store_true",
-                    help="only trade cities where it is currently the strategy's local hour")
+                    help="only trade cities where it is in the strategy's local-hour window")
 
     sub.add_parser("settle", help="settle finished paper trades")
     sub.add_parser("report", help="paper trading results")
@@ -111,11 +128,11 @@ def main(argv=None):
             if size == 0:
                 print(f"{n}: stopped by the brain ({brain.status(n)}); skipping")
                 continue
-            todo = due_cities(cities, cfg.hour) if a.scheduled else cities
+            todo = due_cities(cities, cfg.hour, end=cfg.window_end) if a.scheduled else cities
             if todo:
                 placed += run_longshot_paper(kalshi, ledger, todo, replace(cfg, contracts=size))
             else:
-                print(f"{n}: no city is at {cfg.hour}:00 local right now")
+                print(f"{n}: no city is between {cfg.hour}:00 and {cfg.window_end}:59 local right now")
         print(f"\n{len(placed)} longshot paper trade(s) placed.")
     elif a.cmd == "settle":
         from .longshot import settle_open
@@ -132,6 +149,7 @@ def main(argv=None):
                 alerts.append(alert)
             rows.append({"strategy": n, "status": status, "settled": est.trades,
                          "c/contract": round(100 * est.mean, 3) if est.trades else None,
+                         "c@10": round(100 * est.mean_norm, 3) if est.trades else None,
                          "post_c": round(100 * est.post_mean, 3), "post_sd_c": round(100 * est.post_sd, 3),
                          "P(edge>0)": round(est.p_positive, 3), "drawdown": round(est.drawdown, 2),
                          "size@97c": brain.contracts(n, 0.97)})
@@ -152,3 +170,4 @@ def main(argv=None):
             if s["settled"]:
                 print(f"{'edge vs market':>18}: {round(s['pnl'] - s['expected_pnl'], 2)} "
                       "(realized P&L minus the market-implied baseline)")
+                _by_month(ledger, strat)

@@ -23,6 +23,8 @@ class LongshotConfig:
     min_yes_bid: float = 0.01     # need a YES bid to sell into (no bid = no NO ask)
     contracts: int = 10
     fee_rate: float = 0.07
+    window_end: int = 21          # last local hour a missed `hour` run may still trade (fallback only)
+    max_day_contracts: int = 200  # cap on contracts per event date across cities (about 20 trades)
 
 
 # Backtest (180 days, 7 cities, 10 contracts, after fees), c/contract and 90% CI, by hour:
@@ -30,15 +32,32 @@ class LongshotConfig:
 #   7pm  +1.02 [+0.63, +1.38]   9pm +0.83 [+0.37, +1.27]  11pm +0.55 [+0.07, +1.01]
 # All passed the bar set before testing (CI above zero, both halves positive). They trade
 # mostly the same brackets, so only the strongest, 5pm, is kept (2026-10-08).
-VARIANTS = {"longshot_5pm": LongshotConfig(name="longshot_5pm", hour=17)}
+VARIANTS = {"longshot_5pm": LongshotConfig(name="longshot_5pm", hour=17, window_end=21)}
 
 
-def due_cities(cities, hour: int, now=None) -> list:
-    """Cities where the local time is currently `hour` o'clock."""
+def due_cities(cities, hour: int, now=None, end: int | None = None) -> list:
+    """Cities where the local hour is `hour`, or in `hour..end` when a fallback window is given.
+
+    The window only rescues runs GitHub dropped in the `hour` slot; trades are de-duplicated
+    per ticker, so a city already traded at `hour` is not traded again. Backtest, 5pm-9pm
+    entries were all positive (+1.09, +1.02, +0.83c).
+    """
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
     now = now or datetime.now(timezone.utc)
-    return [c for c in cities if now.astimezone(ZoneInfo(c.tz)).hour == hour]
+    end = hour if end is None else end
+    return [c for c in cities if hour <= now.astimezone(ZoneInfo(c.tz)).hour <= end]
+
+
+def day_contracts(ledger, strategy: str, target, since_days: int = 4) -> int:
+    """Contracts already booked for event date `target` (all cities), from recent trades."""
+    from datetime import datetime, timedelta, timezone
+    from .kalshi import event_date
+    since = (datetime.now(timezone.utc) - timedelta(days=since_days)).isoformat()
+    rows = ledger.db.execute(
+        "SELECT event_ticker, contracts FROM trades WHERE strategy=? AND opened_at>=? "
+        "AND status IN ('open','settled','resting')", (strategy, since)).fetchall()
+    return sum(r["contracts"] for r in rows if event_date(r["event_ticker"]) == target)
 
 
 def longshot_signal(ticker: str, event_ticker: str, yes_bid: float | None, cfg: LongshotConfig,
@@ -174,8 +193,13 @@ def run_longshot_paper(kalshi, ledger, cities, cfg: LongshotConfig, now=None, lo
         for b in brackets:
             if ledger.has_ticker(b.ticker, cfg.name):
                 continue
+            room = cfg.max_day_contracts - day_contracts(ledger, cfg.name, target)
+            if room < 1:
+                log(f"[{city.key}] {cfg.name}: daily cap of {cfg.max_day_contracts} contracts reached for {target}")
+                break
             q = kalshi.orderbook(b.ticker)
-            sig = longshot_signal(b.ticker, b.event_ticker, q["yes_bid"], cfg, q["yes_bid_qty"])
+            sig = longshot_signal(b.ticker, b.event_ticker, q["yes_bid"], cfg,
+                                  min(q["yes_bid_qty"], room))
             if sig is None:
                 continue
             ledger.record(city.key, sig, strategy=cfg.name)
