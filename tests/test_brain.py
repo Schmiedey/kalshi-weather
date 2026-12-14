@@ -26,7 +26,8 @@ def test_no_data_is_the_prior():
 def test_real_edge_is_detected_and_sized_up():
     e = estimate(trades(3000, 0.005))          # 0.5% losses at 97c: ~+2.2c/contract
     assert e.p_positive > 0.99 and e.post_mean > 0.01
-    assert kelly_contracts(e, 0.97) > 10
+    assert kelly_contracts(e, 0.97, BrainConfig(max_contracts=200)) > 10
+    assert kelly_contracts(e, 0.97) == 10      # default hard cap
 
 
 def test_no_edge_is_not_trusted():
