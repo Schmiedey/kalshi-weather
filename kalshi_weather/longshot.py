@@ -23,7 +23,7 @@ class LongshotConfig:
     min_yes_bid: float = 0.01     # need a YES bid to sell into (no bid = no NO ask)
     contracts: int = 10
     fee_rate: float = 0.07
-    window_end: int = 21          # last local hour a missed `hour` run may still trade (fallback only)
+    window_end: int = 19          # last local hour a missed `hour` run may still trade (fallback only)
     max_day_contracts: int = 200  # cap on contracts per event date across cities (about 20 trades)
 
 
@@ -32,15 +32,15 @@ class LongshotConfig:
 #   7pm  +1.02 [+0.63, +1.38]   9pm +0.83 [+0.37, +1.27]  11pm +0.55 [+0.07, +1.01]
 # All passed the bar set before testing (CI above zero, both halves positive). They trade
 # mostly the same brackets, so only the strongest, 5pm, is kept (2026-10-08).
-VARIANTS = {"longshot_5pm": LongshotConfig(name="longshot_5pm", hour=17, window_end=21)}
+VARIANTS = {"longshot_5pm": LongshotConfig(name="longshot_5pm", hour=17, window_end=19)}
 
 
 def due_cities(cities, hour: int, now=None, end: int | None = None) -> list:
     """Cities where the local hour is `hour`, or in `hour..end` when a fallback window is given.
 
     The window only rescues runs GitHub dropped in the `hour` slot; trades are de-duplicated
-    per ticker, so a city already traded at `hour` is not traded again. Backtest, 5pm-9pm
-    entries were all positive (+1.09, +1.02, +0.83c).
+    per ticker, so a city already traded at `hour` is not traded again. Backtest to Dec 2026: 5pm +0.87c,
+    7pm +0.69c, 9pm +0.47c (second half +0.12c, CI spans zero), so the window stops at 7:59pm.
     """
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo

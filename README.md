@@ -72,8 +72,8 @@ finished trades and paper-trades the cities where it is currently 5pm local. It 
 updates the brain, commits the ledger to `ledger/paper.db` and rebuilds the dashboard on
 GitHub Pages.
 
-The strategy trades a city from 5pm until 9:59pm local, so a dropped 5pm slot is rescued by a later
-run (backtest: 5pm +1.09c, 7pm +1.02c, 9pm +0.83c). Trades are de-duplicated per bracket, and total
+The strategy trades a city from 5pm until 7:59pm local, so a dropped 5pm slot is rescued by a later
+run (backtest through Dec 2026: 5pm +0.87c, 7pm +0.69c; 9pm was +0.47c and about breakeven recently, so it is excluded). Trades are de-duplicated per bracket, and total
 contracts per event date are capped at 200 across cities. `brain` and `report` also show `c@10`, c/contract
 with every trade scaled to at most 10 contracts, because older oversized trades (up to 200 lots) dominate
 the raw figure; `report` adds a by-month table to watch winter.

@@ -109,11 +109,11 @@ def test_due_cities_by_local_hour():
 
 def test_due_cities_fallback_window():
     cities = [CITIES["nyc"], CITIES["chi"], CITIES["lax"]]
-    now = datetime(2026, 7, 2, 1, 7, tzinfo=timezone.utc)       # 9pm EDT, 8pm CDT, 6pm PDT
-    assert [c.key for c in due_cities(cities, 17, now, end=21)] == ["nyc", "chi", "lax"]
+    now = datetime(2026, 7, 1, 23, 7, tzinfo=timezone.utc)      # 7pm EDT, 6pm CDT, 4pm PDT
+    assert [c.key for c in due_cities(cities, 17, now, end=19)] == ["nyc", "chi"]
     assert [c.key for c in due_cities(cities, 17, now)] == []    # exact-hour mode unchanged
-    late = datetime(2026, 7, 2, 2, 7, tzinfo=timezone.utc)      # 10pm EDT: past the window
-    assert "nyc" not in [c.key for c in due_cities(cities, 17, late, end=21)]
+    late = datetime(2026, 7, 2, 0, 7, tzinfo=timezone.utc)      # 8pm EDT: past the window
+    assert "nyc" not in [c.key for c in due_cities(cities, 17, late, end=19)]
 
 
 def test_quote_from_candles_never_uses_later_data():
