@@ -2,12 +2,14 @@ name: paper-trade
 
 # GitHub drops most scheduled runs (about 2 of 24 a day since Nov 2026), so the runs are packed
 # into the hours when it is 5pm in some city (21-01 UTC across DST), plus three settle-only runs.
+# The strategy trades from 5pm to 7:59pm local, so a dropped 5pm slot is still covered by a later run.
 # A Mac launchd job (scripts/install_trigger.sh) also dispatches this at each city's 5pm.
 # The longshot strategy (VARIANTS in kalshi_weather/longshot.py) only
 # trades the cities where it is currently 5pm local, matching the backtest. The ledger (ledger/paper.db) is committed back to the repo.
 on:
   schedule:
     - cron: "7,22,37,52 21-23,0-1 * * *"
+    - cron: "17,47 2-3 * * *"       # fallback for 5pm slots GitHub dropped; trades until 7:59pm local
     - cron: "12 5,12,17 * * *"
   workflow_dispatch:
 
