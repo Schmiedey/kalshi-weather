@@ -8,7 +8,7 @@ Kalshi's real result.
 No API keys or accounts are needed. Everything uses public data, and no real money
 is involved.
 
-Dashboard: https://schmiedey.github.io/kalshi-weather/
+Dashboard: https://wswesleyws.github.io/kalshi-weather/
 
 ## Why this rule
 
